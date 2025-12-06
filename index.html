@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>送给赵富宾的礼物</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #e0c3fc, #8ec5fc); /* 稍微梦幻一点的背景 */
+            font-family: 'Microsoft YaHei', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 礼物容器 */
+        #gift-container {
+            position: relative;
+            cursor: pointer;
+            z-index: 10;
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: floatGift 3s ease-in-out infinite;
+        }
+
+        #gift-container:hover {
+            transform: scale(1.1) rotate(2deg);
+        }
+
+        #gift-container.open {
+            animation: openGiftAnim 0.5s forwards;
+            pointer-events: none; /* 防止重复点击 */
+        }
+
+        /* 盒子主体 */
+        .box-body {
+            width: 200px;
+            height: 160px;
+            background-color: #007bff; /* 蓝色 */
+            border-radius: 4px;
+            position: relative;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            z-index: 2;
+        }
+
+        /* 盒子盖子 */
+        .box-lid {
+            width: 220px;
+            height: 50px;
+            background-color: #0056b3; /* 深蓝色 */
+            border-radius: 4px;
+            position: absolute;
+            top: -30px;
+            left: -10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 3;
+        }
+
+        /* 金色丝带 - 垂直 */
+        .ribbon-v {
+            position: absolute;
+            width: 40px;
+            height: 100%;
+            background-color: #ffeb3b;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 4;
+            box-shadow: 0 0 2px rgba(0,0,0,0.1);
+        }
+
+        .box-lid .ribbon-v {
+            height: 100%;
+        }
+
+        /* 金色丝带 - 水平 */
+        .ribbon-h {
+            position: absolute;
+            width: 100%;
+            height: 40px;
+            background-color: #ffeb3b;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 4;
+        }
+
+        /* 蝴蝶结 */
+        .bow {
+            position: absolute;
+            top: -70px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 160px;
+            height: 40px;
+            z-index: 1;
+        }
+        .bow::before, .bow::after {
+            content: '';
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border: 20px solid #ffeb3b;
+            border-radius: 50%;
+            top: 20px;
+            z-index: 0;
+        }
+        .bow::before { left: 0; transform: rotate(15deg); }
+        .bow::after { right: 0; transform: rotate(-15deg); }
+
+        /* 文字样式 */
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0); /* 初始不可见 */
+            font-size: 3rem;
+            color: #ff4081;
+            font-weight: bold;
+            text-align: center;
+            white-space: nowrap;
+            text-shadow: 2px 2px 0px #fff;
+            z-index: 100;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #message.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* Canvas 背景 */
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* 动画关键帧 */
+        @keyframes floatGift {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        @keyframes openGiftAnim {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.8; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gift-container">
+        <div class="bow"></div>
+        <div class="box-lid">
+            <div class="ribbon-v"></div>
+        </div>
+        <div class="box-body">
+            <div class="ribbon-v"></div>
+            <div class="ribbon-h"></div>
+        </div>
+    </div>
+
+    <div id="message">赵富宾祝你天天开心呀</div>
+
+    <canvas id="confetti"></canvas>
+
+    <script>
+        // 核心元素获取
+        const giftBox = document.getElementById('gift-container');
+        const message = document.getElementById('message');
+        const canvas = document.getElementById('confetti');
+        const ctx = canvas.getContext('2d');
+
+        // 设置全屏画布
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        window.onresize = () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        };
+
+        // --- 纯代码生成声音 (Web Audio API) ---
+        // 这样就不怕没有网络或者音频链接失效了
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContext();
+
+        function playSound() {
+            // 如果音频上下文被挂起（浏览器的自动播放策略），则恢复它
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            // 模拟礼炮的声音：频率从高迅速变低
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.3);
+
+            // 音量渐变
+            gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        // --- 交互逻辑 ---
+        giftBox.addEventListener('click', () => {
+            // 1. 播放声音
+            playSound();
+            
+            // 2. 礼物盒动画：变大然后消失
+            giftBox.classList.add('open');
+
+            // 3. 延迟一点点，显示文字并开始飘落
+            setTimeout(() => {
+                message.classList.add('show');
+                startConfetti();
+            }, 300);
+        });
+
+        // --- 飘落动画逻辑 (优化版) ---
+        const particles = [];
+        const colors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4CAF50', '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107', '#FF9800', '#FF5722'];
+
+        function createParticles() {
+            // 一次性生成300个粒子
+            for (let i = 0; i < 300; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height - canvas.height, // 起始位置在屏幕上方
+                    vx: Math.random() * 4 - 2, // 水平速度
+                    vy: Math.random() * 5 + 2, // 垂直速度
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    size: Math.random() * 10 + 5,
+                    shape: Math.random(), // 用于决定形状
+                    rotation: Math.random() * 360,
+                    rotationSpeed: Math.random() * 10 - 5
+                });
+            }
+        }
+
+        function drawHeart(x, y, size, color, rotation) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rotation * Math.PI / 180);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(0, 0); 
+            // 简单的爱心路径
+            ctx.bezierCurveTo(-size/2, -size/2, -size, size/3, 0, size);
+            ctx.bezierCurveTo(size, size/3, size/2, -size/2, 0, 0);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach((p, index) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rotation += p.rotationSpeed;
+
+                // 简单的空气阻力模拟
+                p.vx *= 0.99;
+
+                // 循环飘落：如果超出底部，回到顶部
+                if (p.y > canvas.height) {
+                    p.y = -20;
+                    p.x = Math.random() * canvas.width;
+                    p.vy = Math.random() * 5 + 2; // 重置速度
+                }
+
+                ctx.fillStyle = p.color;
+
+                // 绘制不同形状
+                if (p.shape < 0.33) {
+                    // 爱心
+                    drawHeart(p.x, p.y, p.size, p.color, p.rotation);
+                } else if (p.shape < 0.66) {
+                    // 圆形糖果
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // 彩带 (矩形)
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rotation * Math.PI / 180);
+                    ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+                    ctx.restore();
+                }
+            });
+
+            requestAnimationFrame(draw);
+        }
+
+        function startConfetti() {
+            createParticles();
+            draw();
+        }
+    </script>
+</body>
+</html>
